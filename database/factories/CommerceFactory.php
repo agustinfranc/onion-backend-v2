@@ -23,7 +23,7 @@ class CommerceFactory extends Factory
      */
     public function definition()
     {
-        $fakePhrase = $this->faker->catchPhrase;
+        $fakePhrase = Str::limit($this->faker->catchPhrase, 45, '');
 
         return [
             'name' => Str::slug($fakePhrase),

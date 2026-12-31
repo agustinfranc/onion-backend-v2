@@ -3,6 +3,7 @@
 namespace Tests\E2E;
 
 use App\Models\Commerce;
+use App\Models\Currency;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -14,10 +15,11 @@ class CreateCommerceTest extends TestCase
 
     public function test_can_create_commerce()
     {
-        $commerce = Commerce::factory()->make()->toArray();
+        $currency = Currency::factory()->create();
+        $commerce = Commerce::factory()->make([
+            'currency_id' => $currency->id,
+        ])->toArray();
         $user = User::factory()->create();
-
-        $commerce['currency_id'] = 1;
 
 
         $response = $this->actingAs($user, 'sanctum')
@@ -50,7 +52,9 @@ class CreateCommerceTest extends TestCase
 
     public function test_can_update_commerce_with_unchanged_fullname()
     {
-        $commerce = Commerce::factory()->create();
+        $commerce = Commerce::factory()->create([
+            'fullname' => 'Marlon Resto Bar',
+        ]);
         $user = User::factory()->create();
 
         $commerce->users()->attach($user->id);
@@ -96,7 +100,7 @@ class CreateCommerceTest extends TestCase
         $user = User::factory()->create();
 
         $commerceArray = $commerce->toArray();
-        $commerceArray['currency'] = ['id' => 1];
+        $commerceArray['currency'] = ['id' => $commerce->currency_id];
 
 
         $response = $this->actingAs($user, 'sanctum')
