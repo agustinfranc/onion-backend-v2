@@ -122,8 +122,11 @@ class ProductController extends Controller
 
         $path = $request->file('image')->store('images', 'public');
 
+        if (!$path) {
+            return response()->json(['message' => 'No se pudo guardar la imagen en el servidor'], 500);
+        }
+
         $input = [
-            // 'avatar_dirname' => env('APP_URL', 'https://api.onion.ar') . '/storage/' . $path,
             'avatar_dirname' => 'https://api.onion.ar/storage/' . $path,
             'avatar' => '',
         ];

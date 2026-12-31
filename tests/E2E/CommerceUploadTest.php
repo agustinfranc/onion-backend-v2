@@ -136,4 +136,26 @@ class CommerceUploadTest extends TestCase
 
         $uploadResponse->assertOk();
     }
+
+    public function test_upload_returns_500_and_preserves_db_when_storage_write_fails(): void
+    {
+        $commerce = Commerce::factory()->create([
+            'cover_dirname' => 'https://api.onion.ar/storage/images/existing.jpg',
+        ]);
+        $user = User::factory()->create();
+        $commerce->users()->attach($user->id);
+
+        $diskMock = \Mockery::mock(\Illuminate\Contracts\Filesystem\Filesystem::class);
+        $diskMock->shouldReceive('putFileAs')->andReturn(false);
+        Storage::shouldReceive('disk')->with('public')->andReturn($diskMock);
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->postJson("/api/auth/commerces/{$commerce->id}/upload", [
+                'cover' => UploadedFile::fake()->image('cover.jpg', 400, 300),
+            ]);
+
+        $response->assertStatus(500);
+        $commerce->refresh();
+        $this->assertSame('https://api.onion.ar/storage/images/existing.jpg', $commerce->cover_dirname);
+    }
 }
