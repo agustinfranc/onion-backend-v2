@@ -26,7 +26,9 @@ class ProductRepository
     {
         $product = new Product();
 
-        if (!array_key_exists('subrubro_id', $input)) {
+        if (isset($input['subrubro']['id'])) {
+            $subrubro = Subrubro::find($input['subrubro']['id']);
+        } elseif (!array_key_exists('subrubro_id', $input)) {
 
             // Busco subrubro por si ya existe
             $subrubro = Subrubro::where('name', $input['subrubro'])->first();
@@ -45,12 +47,14 @@ class ProductRepository
             $subrubro = Subrubro::find($input['subrubro_id']);
         }
 
-        $subrubroId = $subrubro->id;
+        if ($subrubro) {
+            $product->subrubro()->associate($subrubro);
 
-        $product->subrubro()->associate($subrubro);
-
-        $commerce->rubros()->syncWithoutDetaching($subrubro->rubro->id);
-        $commerce->subrubros()->syncWithoutDetaching($subrubroId);
+            if ($subrubro->rubro) {
+                $commerce->rubros()->syncWithoutDetaching($subrubro->rubro->id);
+            }
+            $commerce->subrubros()->syncWithoutDetaching($subrubro->id);
+        }
 
         $product->fill($input);
 
@@ -96,9 +100,14 @@ class ProductRepository
         }
 
         $commerce = Commerce::find($product->commerce_id);
+        $subrubro = $product->subrubro()->with('rubro')->first();
 
-        $commerce->rubros()->syncWithoutDetaching($product->subrubro->rubro->id);
-        $commerce->subrubros()->syncWithoutDetaching($product->subrubro->id);
+        if ($commerce && $subrubro) {
+            if ($subrubro->rubro) {
+                $commerce->rubros()->syncWithoutDetaching($subrubro->rubro->id);
+            }
+            $commerce->subrubros()->syncWithoutDetaching($subrubro->id);
+        }
 
         $product->fill($input);
 
@@ -150,9 +159,11 @@ class ProductRepository
                 } else {
                     $productPrice = ProductPrice::find($validatedProductPrice['id']);
 
-                    $productPrice->fill($validatedProductPrice);
+                    if ($productPrice) {
+                        $productPrice->fill($validatedProductPrice);
 
-                    $productPrice->saveOrFail();
+                        $productPrice->saveOrFail();
+                    }
                 }
             } else {
                 if (isset($validatedProductPrice['deleted_at'])) return;
@@ -189,9 +200,11 @@ class ProductRepository
                 } else {
                     $productHashtag = ProductHashtag::find($validatedProductHashtag['id']);
 
-                    $productHashtag->fill($validatedProductHashtag);
+                    if ($productHashtag) {
+                        $productHashtag->fill($validatedProductHashtag);
 
-                    $productHashtag->saveOrFail();
+                        $productHashtag->saveOrFail();
+                    }
                 }
             } else {
                 if (isset($validatedProductHashtag['deleted_at'])) return;
