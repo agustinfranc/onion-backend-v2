@@ -70,7 +70,7 @@ class CommerceRepository
             return $commerce;
         }
 
-        if (!$commerce->users->contains($user->id)) {
+        if (!$user->admin && !$commerce->users->contains($user->id)) {
             abort(404, 'No commerce found for authenticated user');
         }
 

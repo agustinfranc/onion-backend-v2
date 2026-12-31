@@ -48,6 +48,20 @@ class CreateCommerceTest extends TestCase
             ->assertJson(['fullname' => 'Custom Fake Fullname']);
     }
 
+    public function test_can_update_commerce_with_unchanged_fullname()
+    {
+        $commerce = Commerce::factory()->create();
+        $user = User::factory()->create();
+
+        $commerce->users()->attach($user->id);
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->putJson('/api/auth/commerces/' . $commerce->id, ['fullname' => $commerce->fullname]);
+
+        $response->assertOk()
+            ->assertJson(['fullname' => $commerce->fullname]);
+    }
+
     public function test_admin_can_update_any_commerce()
     {
         $commerce = Commerce::factory()->create();

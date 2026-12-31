@@ -6,6 +6,7 @@ use App\Http\Requests\CommerceRequest;
 use App\Models\Commerce;
 use App\Repositories\CommerceRepository;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class CommerceController extends Controller
 {
@@ -66,10 +67,13 @@ class CommerceController extends Controller
      */
     public function update(Request $request, Commerce $commerce, CommerceRepository $repository)
     {
-        $commerceRequest = new CommerceRequest;
-
         $validatedData = $request->validate([
-            'fullname' => $commerceRequest->rules()['fullname'],
+            'fullname' => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('commerces', 'fullname')->ignore($commerce->id),
+            ],
         ]);
 
         return $repository->update($validatedData, $commerce);
@@ -82,7 +86,7 @@ class CommerceController extends Controller
      * @param  \App\Models\Commerce  $commerce
      * @return \Illuminate\Http\Response
      */
-    public function upload(Request $request, Commerce $commerce, CommerceRepository $repository): Commerce
+    public function upload(Request $request, Commerce $commerce, CommerceRepository $repository)
     {
         // todo: create request to validate it (size, extension...)
 
@@ -90,7 +94,7 @@ class CommerceController extends Controller
             (!$request->hasFile('avatar') || !$request->file('avatar')->isValid()) &&
             (!$request->hasFile('cover')  || !$request->file('cover')->isValid())
         ) {
-            return response()->json(['error' => 'No se encuentra imagen en la request'], 500);
+            return response()->json(['error' => 'No se encuentra imagen en la request'], 422);
         }
 
         $input = [];
