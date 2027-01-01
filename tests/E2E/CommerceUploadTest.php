@@ -3,7 +3,9 @@
 namespace Tests\E2E;
 
 use App\Models\Commerce;
+use App\Models\Product;
 use App\Models\User;
+use App\Services\MediaStorage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -34,7 +36,8 @@ class CommerceUploadTest extends TestCase
         $this->assertNotEmpty($commerce->avatar_dirname);
         $this->assertStringContainsString('/storage/images/', $commerce->avatar_dirname);
 
-        $storedRelativePath = str_replace('https://api.onion.ar/storage/', '', $commerce->avatar_dirname);
+        $baseUrl = rtrim((string) config('filesystems.disks.public.url'), '/') . '/';
+        $storedRelativePath = str_replace($baseUrl, '', $commerce->avatar_dirname);
         Storage::disk('public')->assertExists($storedRelativePath);
     }
 
@@ -59,7 +62,8 @@ class CommerceUploadTest extends TestCase
         $this->assertNotEmpty($commerce->cover_dirname);
         $this->assertStringContainsString('/storage/images/', $commerce->cover_dirname);
 
-        $storedRelativePath = str_replace('https://api.onion.ar/storage/', '', $commerce->cover_dirname);
+        $baseUrl = rtrim((string) config('filesystems.disks.public.url'), '/') . '/';
+        $storedRelativePath = str_replace($baseUrl, '', $commerce->cover_dirname);
         Storage::disk('public')->assertExists($storedRelativePath);
     }
 
@@ -80,10 +84,11 @@ class CommerceUploadTest extends TestCase
         $response->assertOk();
 
         $commerce->refresh();
+        $baseUrl = rtrim((string) config('filesystems.disks.public.url'), '/') . '/';
         $this->assertStringContainsString('/storage/images/', $commerce->avatar_dirname);
         $this->assertStringContainsString('/storage/images/', $commerce->cover_dirname);
-        Storage::disk('public')->assertExists(str_replace('https://api.onion.ar/storage/', '', $commerce->avatar_dirname));
-        Storage::disk('public')->assertExists(str_replace('https://api.onion.ar/storage/', '', $commerce->cover_dirname));
+        Storage::disk('public')->assertExists(str_replace($baseUrl, '', $commerce->avatar_dirname));
+        Storage::disk('public')->assertExists(str_replace($baseUrl, '', $commerce->cover_dirname));
     }
 
     public function test_upload_without_image_returns_422_instead_of_type_error(): void
@@ -157,5 +162,92 @@ class CommerceUploadTest extends TestCase
         $response->assertStatus(500);
         $commerce->refresh();
         $this->assertSame('https://api.onion.ar/storage/images/existing.jpg', $commerce->cover_dirname);
+    }
+
+    public function test_commerce_upload_uses_r2_disk_url_and_immutable_cache_control(): void
+    {
+        config([
+            'filesystems.media_disk' => 'r2',
+            'filesystems.disks.r2.url' => 'https://media.onion.ar',
+        ]);
+
+        $commerce = Commerce::factory()->create();
+        $user = User::factory()->create();
+        $commerce->users()->attach($user->id);
+
+        $diskMock = \Mockery::mock(\Illuminate\Contracts\Filesystem\Filesystem::class);
+        $diskMock->shouldReceive('putFileAs')
+            ->once()
+            ->withArgs(function ($path, $file, $name, $options) {
+                return $path === 'images'
+                    && ($options['CacheControl'] ?? null) === MediaStorage::DEFAULT_CACHE_CONTROL;
+            })
+            ->andReturn('images/r2-test-avatar.jpg');
+        Storage::shouldReceive('disk')->with('r2')->andReturn($diskMock);
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->postJson("/api/auth/commerces/{$commerce->id}/upload", [
+                'avatar' => UploadedFile::fake()->image('avatar.jpg', 400, 400),
+            ]);
+
+        $response->assertOk();
+        $commerce->refresh();
+        $this->assertSame('https://media.onion.ar/images/r2-test-avatar.jpg', $commerce->avatar_dirname);
+    }
+
+    public function test_product_upload_uses_r2_disk_and_sets_immutable_cache_control(): void
+    {
+        config([
+            'filesystems.media_disk' => 'r2',
+            'filesystems.disks.r2.url' => 'https://media.onion.ar',
+        ]);
+
+        $commerce = Commerce::factory()->create();
+        $user = User::factory()->create();
+        $commerce->users()->attach($user->id);
+        $product = Product::factory()->create(['commerce_id' => $commerce->id]);
+
+        $diskMock = \Mockery::mock(\Illuminate\Contracts\Filesystem\Filesystem::class);
+        $diskMock->shouldReceive('putFileAs')
+            ->once()
+            ->withArgs(function ($path, $file, $name, $options) {
+                return $path === 'images'
+                    && ($options['CacheControl'] ?? null) === MediaStorage::DEFAULT_CACHE_CONTROL;
+            })
+            ->andReturn('images/r2-product-photo.jpg');
+        Storage::shouldReceive('disk')->with('r2')->andReturn($diskMock);
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->postJson("/api/auth/products/{$product->id}/upload", [
+                'image' => UploadedFile::fake()->image('burger.jpg', 800, 800),
+            ]);
+
+        $response->assertOk();
+        $product->refresh();
+        $this->assertSame('https://media.onion.ar/images/r2-product-photo.jpg', $product->avatar_dirname);
+    }
+
+    public function test_product_upload_returns_500_when_storage_write_fails(): void
+    {
+        $commerce = Commerce::factory()->create();
+        $user = User::factory()->create();
+        $commerce->users()->attach($user->id);
+        $product = Product::factory()->create([
+            'commerce_id' => $commerce->id,
+            'avatar_dirname' => 'https://media.onion.ar/images/existing-product.jpg',
+        ]);
+
+        $diskMock = \Mockery::mock(\Illuminate\Contracts\Filesystem\Filesystem::class);
+        $diskMock->shouldReceive('putFileAs')->andReturn(false);
+        Storage::shouldReceive('disk')->with('public')->andReturn($diskMock);
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->postJson("/api/auth/products/{$product->id}/upload", [
+                'image' => UploadedFile::fake()->image('burger.jpg', 800, 800),
+            ]);
+
+        $response->assertStatus(500);
+        $product->refresh();
+        $this->assertSame('https://media.onion.ar/images/existing-product.jpg', $product->avatar_dirname);
     }
 }

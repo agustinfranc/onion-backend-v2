@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CommerceRequest;
 use App\Models\Commerce;
 use App\Repositories\CommerceRepository;
+use App\Services\MediaStorage;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -86,7 +87,7 @@ class CommerceController extends Controller
      * @param  \App\Models\Commerce  $commerce
      * @return \Illuminate\Http\Response
      */
-    public function upload(Request $request, Commerce $commerce, CommerceRepository $repository)
+    public function upload(Request $request, Commerce $commerce, CommerceRepository $repository, MediaStorage $media)
     {
         // todo: create request to validate it (size, extension...)
 
@@ -100,23 +101,23 @@ class CommerceController extends Controller
         $input = [];
 
         if ($request->hasFile('avatar') && $request->file('avatar')->isValid()) {
-            $path = $request->file('avatar')->store('images', 'public');
+            $url = $media->storeImage($request->file('avatar'));
 
-            if (!$path) {
+            if (!$url) {
                 return response()->json(['message' => 'No se pudo guardar el avatar en el servidor'], 500);
             }
 
-            $input['avatar_dirname'] = 'https://api.onion.ar/storage/' . $path;
+            $input['avatar_dirname'] = $url;
         }
 
         if ($request->hasFile('cover') && $request->file('cover')->isValid()) {
-            $path = $request->file('cover')->store('images', 'public');
+            $url = $media->storeImage($request->file('cover'));
 
-            if (!$path) {
+            if (!$url) {
                 return response()->json(['message' => 'No se pudo guardar la portada en el servidor'], 500);
             }
 
-            $input['cover_dirname'] = 'https://api.onion.ar/storage/' . $path;
+            $input['cover_dirname'] = $url;
         }
 
         return $repository->update($input, $commerce);

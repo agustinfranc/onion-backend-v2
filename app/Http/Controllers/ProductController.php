@@ -10,6 +10,7 @@ use App\Models\ProductPrice;
 use App\Models\Rubro;
 use App\Models\Subrubro;
 use App\Repositories\ProductRepository;
+use App\Services\MediaStorage;
 use Illuminate\Validation\Rule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -112,7 +113,7 @@ class ProductController extends Controller
      * @param  \App\Models\Product  $product
      * @return \Illuminate\Http\Response
      */
-    public function upload(Request $request, Product $product, ProductRepository $repository)
+    public function upload(Request $request, Product $product, ProductRepository $repository, MediaStorage $media)
     {
         // todo: create request to validate it (size, extension...)
 
@@ -120,14 +121,14 @@ class ProductController extends Controller
             return response()->json(['error' => 'No se encontó una imagen o la imagen no es válida'], 500);
         }
 
-        $path = $request->file('image')->store('images', 'public');
+        $url = $media->storeImage($request->file('image'));
 
-        if (!$path) {
+        if (!$url) {
             return response()->json(['message' => 'No se pudo guardar la imagen en el servidor'], 500);
         }
 
         $input = [
-            'avatar_dirname' => 'https://api.onion.ar/storage/' . $path,
+            'avatar_dirname' => $url,
             'avatar' => '',
         ];
 
