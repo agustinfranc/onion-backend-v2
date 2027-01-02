@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\CommerceCategoryOrderController;
 use App\Http\Controllers\CommerceController;
 use App\Http\Controllers\GetCombos;
 use Illuminate\Http\Request;
@@ -48,6 +49,9 @@ Route::middleware(['auth:sanctum', 'authorized'])->group(function () {
         Route::post('/logout', [LoginController::class, 'logout'])->name('api-logout');
 
         Route::apiResource('commerces', CommerceController::class);
+
+        Route::get('/commerces/{commerce}/categories', [CommerceCategoryOrderController::class, 'index'])->name('commerces.categories.index');
+        Route::put('/commerces/{commerce}/categories/order', [CommerceCategoryOrderController::class, 'update'])->name('commerces.categories.order');
 
         Route::apiResource('commerces.products', ProductController::class)->shallow();
 

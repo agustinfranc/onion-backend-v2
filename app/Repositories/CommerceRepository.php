@@ -22,17 +22,21 @@ class CommerceRepository
         }
 
         return $commerce->load(['branches.commerce_branch_order_time_options', 'currency', 'rubros' => function (BelongsToMany $query) use ($commerce) {
-            return $query->select(['id', 'name', 'link_name'])
+            return $query->select(['rubros.id', 'rubros.name', 'rubros.link_name'])
                 ->with(['subrubros' => function (HasMany $query) use ($commerce) {
                     return $query
-                        ->select(['id', 'rubro_id', 'name', 'link_name', 'is_general'])
+                        ->leftJoin('commerce_subrubro as cs_order', function ($join) use ($commerce) {
+                            $join->on('cs_order.subrubro_id', '=', 'subrubros.id')
+                                ->where('cs_order.commerce_id', '=', $commerce->id);
+                        })
+                        ->select(['subrubros.id', 'subrubros.rubro_id', 'subrubros.name', 'subrubros.link_name', 'subrubros.is_general'])
                         ->with(['products' => function (HasMany $query) use ($commerce) {
                             return $query
                                 ->select(['id', 'name', 'description', 'price', 'avatar', 'avatar_dirname', 'disabled', 'commerce_id', 'subrubro_id'])
                                 ->with(['product_hashtags', 'product_prices'])->where('commerce_id', $commerce->id)
                                 ->orderBy('code');   // me trae los productos solo de ese comercio
                         }, 'commerces' => function (BelongsToMany $query) use ($commerce) {
-                            return $query->where('id', $commerce->id);   // me trae la tabla pivot de commerces_subrubros
+                            return $query->where('commerces.id', $commerce->id);   // me trae la tabla pivot de commerces_subrubros
                         }])
                         ->whereHas('commerces', function (Builder $query) use ($commerce) {
                             return $query->where('commerce_id', $commerce->id);   // me trae los subrubros solo de ese comercio
@@ -40,7 +44,7 @@ class CommerceRepository
                         ->whereHas('products', function (Builder $query) use ($commerce) {
                             return $query->where('commerce_id', $commerce->id);
                         })
-                        ->orderBy('sort');
+                        ->orderByRaw('COALESCE(cs_order.sort, subrubros.sort) ASC, subrubros.id ASC');
                 }])
                 ->whereHas('subrubros', function (Builder $query) use ($commerce) {
                     return $query->whereHas('commerces', function (Builder $query) use ($commerce) {
@@ -50,8 +54,9 @@ class CommerceRepository
                             return $query->where('commerce_id', $commerce->id);
                         });
                 })
-                ->where('commerce_id', $commerce->id)
-                ->orderBy('sort');
+                ->where('commerce_rubro.commerce_id', $commerce->id)
+                ->orderBy('commerce_rubro.sort')
+                ->orderBy('rubros.id');
         }]);
     }
 
