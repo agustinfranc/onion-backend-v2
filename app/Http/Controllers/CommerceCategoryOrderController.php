@@ -25,8 +25,8 @@ class CommerceCategoryOrderController extends Controller
     }
 
     /**
-     * Atomically persist per-commerce category (commerce_rubro.sort) and
-     * subcategory (commerce_subrubro.sort) ordering.
+     * Atomically persist per-commerce category (commerce_rubro.sort, highlighted)
+     * and subcategory (commerce_subrubro.sort, slideable, is_general) settings.
      */
     public function update(Request $request, Commerce $commerce)
     {
@@ -34,9 +34,12 @@ class CommerceCategoryOrderController extends Controller
             'rubros' => ['required', 'array'],
             'rubros.*.id' => ['required', 'integer', 'distinct'],
             'rubros.*.sort' => ['required', 'integer', 'min:0', 'max:32000'],
+            'rubros.*.highlighted' => ['sometimes', 'boolean'],
             'rubros.*.subrubros' => ['sometimes', 'array'],
             'rubros.*.subrubros.*.id' => ['required', 'integer', 'distinct'],
             'rubros.*.subrubros.*.sort' => ['required', 'integer', 'min:0', 'max:32000'],
+            'rubros.*.subrubros.*.slideable' => ['sometimes', 'boolean'],
+            'rubros.*.subrubros.*.is_general' => ['sometimes', 'boolean'],
         ]);
 
         // Restrict updates strictly to rubros & subrubros attached to THIS commerce
@@ -56,19 +59,32 @@ class CommerceCategoryOrderController extends Controller
             foreach ($validated['rubros'] as $rubroInput) {
                 $rubroId = (int) $rubroInput['id'];
                 if ($ownedRubroIds->has($rubroId)) {
+                    $rubroUpdate = ['sort' => (int) $rubroInput['sort']];
+                    if (array_key_exists('highlighted', $rubroInput)) {
+                        $rubroUpdate['highlighted'] = (bool) $rubroInput['highlighted'];
+                    }
+
                     DB::table('commerce_rubro')
                         ->where('commerce_id', $commerce->id)
                         ->where('rubro_id', $rubroId)
-                        ->update(['sort' => (int) $rubroInput['sort']]);
+                        ->update($rubroUpdate);
                 }
 
                 foreach ($rubroInput['subrubros'] ?? [] as $subInput) {
                     $subrubroId = (int) $subInput['id'];
                     if ($ownedSubrubroIds->has($subrubroId)) {
+                        $subUpdate = ['sort' => (int) $subInput['sort']];
+                        if (array_key_exists('slideable', $subInput)) {
+                            $subUpdate['slideable'] = (bool) $subInput['slideable'];
+                        }
+                        if (array_key_exists('is_general', $subInput)) {
+                            $subUpdate['is_general'] = (bool) $subInput['is_general'];
+                        }
+
                         DB::table('commerce_subrubro')
                             ->where('commerce_id', $commerce->id)
                             ->where('subrubro_id', $subrubroId)
-                            ->update(['sort' => (int) $subInput['sort']]);
+                            ->update($subUpdate);
                     }
                 }
             }
@@ -96,7 +112,7 @@ class CommerceCategoryOrderController extends Controller
                         'subrubros.rubro_id',
                         'subrubros.name',
                         'subrubros.link_name',
-                        'subrubros.is_general',
+                        DB::raw('COALESCE(cs_order.is_general, subrubros.is_general) as effective_is_general'),
                         DB::raw('COALESCE(cs_order.sort, subrubros.sort) as effective_sort'),
                     ])
                     ->withCount(['products' => function (Builder $productQuery) use ($commerce) {
@@ -136,7 +152,7 @@ class CommerceCategoryOrderController extends Controller
                     'rubro_id' => (int) $subrubro->rubro_id,
                     'name' => $subrubro->name,
                     'link_name' => $subrubro->link_name,
-                    'is_general' => (bool) $subrubro->is_general,
+                    'is_general' => (bool) $subrubro->effective_is_general,
                     'sort' => $pivot && $pivot->sort !== null ? (int) $pivot->sort : (int) $subrubro->effective_sort,
                     'slideable' => (bool) ($pivot->slideable ?? false),
                     'products_count' => (int) $subrubro->products_count,

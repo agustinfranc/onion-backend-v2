@@ -30,7 +30,7 @@ class Subrubro extends Model
 
     public function commerces()
     {
-        return $this->belongsToMany(Commerce::class)->withPivot(['slideable', 'sort']);
+        return $this->belongsToMany(Commerce::class)->withPivot(['slideable', 'sort', 'is_general']);
     }
 
     /**

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class CommerceRepository
@@ -29,7 +30,13 @@ class CommerceRepository
                             $join->on('cs_order.subrubro_id', '=', 'subrubros.id')
                                 ->where('cs_order.commerce_id', '=', $commerce->id);
                         })
-                        ->select(['subrubros.id', 'subrubros.rubro_id', 'subrubros.name', 'subrubros.link_name', 'subrubros.is_general'])
+                        ->select([
+                            'subrubros.id',
+                            'subrubros.rubro_id',
+                            'subrubros.name',
+                            'subrubros.link_name',
+                            DB::raw('COALESCE(cs_order.is_general, subrubros.is_general) as is_general'),
+                        ])
                         ->with(['products' => function (HasMany $query) use ($commerce) {
                             return $query
                                 ->select(['id', 'name', 'description', 'price', 'avatar', 'avatar_dirname', 'disabled', 'commerce_id', 'subrubro_id'])

@@ -32,7 +32,7 @@ class Commerce extends Model
 
     public function subrubros()
     {
-        return $this->belongsToMany('App\Models\Subrubro')->withPivot(['slideable', 'sort']);
+        return $this->belongsToMany('App\Models\Subrubro')->withPivot(['slideable', 'sort', 'is_general']);
     }
 
     public function users()

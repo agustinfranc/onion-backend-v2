@@ -193,4 +193,120 @@ class CategoryOrderTest extends TestCase
             ])
             ->assertOk();
     }
+
+    public function test_owner_can_customize_highlighted_slideable_and_is_general_flags_reflected_on_public_menu(): void
+    {
+        $data = $this->seedCommerceWithCategories('flags-resto');
+        $commerce = $data['commerce'];
+        $owner = $data['owner'];
+
+        $update = $this->actingAs($owner, 'sanctum')
+            ->putJson("/api/auth/commerces/{$commerce->id}/categories/order", [
+                'rubros' => [
+                    [
+                        'id' => $data['cocina']->id,
+                        'sort' => 0,
+                        'highlighted' => true,
+                        'subrubros' => [
+                            ['id' => $data['entradas']->id, 'sort' => 0, 'slideable' => true, 'is_general' => true],
+                            ['id' => $data['burgers']->id, 'sort' => 1, 'slideable' => false, 'is_general' => false],
+                            ['id' => $data['postres']->id, 'sort' => 2, 'slideable' => false, 'is_general' => false],
+                        ],
+                    ],
+                    [
+                        'id' => $data['bebidas']->id,
+                        'sort' => 1,
+                        'highlighted' => false,
+                        'subrubros' => [
+                            ['id' => $data['cervezas']->id, 'sort' => 0, 'slideable' => true, 'is_general' => true],
+                        ],
+                    ],
+                ],
+            ]);
+
+        $update->assertOk();
+        $this->assertTrue($update->json('rubros.0.highlighted'));
+        $this->assertFalse($update->json('rubros.1.highlighted'));
+        $this->assertTrue($update->json('rubros.0.subrubros.0.slideable'));
+        $this->assertTrue($update->json('rubros.0.subrubros.0.is_general'));
+        $this->assertFalse($update->json('rubros.0.subrubros.1.slideable'));
+        $this->assertTrue($update->json('rubros.1.subrubros.0.slideable'));
+        $this->assertTrue($update->json('rubros.1.subrubros.0.is_general'));
+
+        // Sort-only update (without flag keys) preserves existing display flags
+        $sortOnly = $this->actingAs($owner, 'sanctum')
+            ->putJson("/api/auth/commerces/{$commerce->id}/categories/order", [
+                'rubros' => [
+                    [
+                        'id' => $data['cocina']->id,
+                        'sort' => 0,
+                        'subrubros' => [
+                            ['id' => $data['entradas']->id, 'sort' => 0],
+                        ],
+                    ],
+                ],
+            ]);
+        $sortOnly->assertOk();
+        $this->assertTrue($sortOnly->json('rubros.0.highlighted'));
+        $this->assertTrue($sortOnly->json('rubros.0.subrubros.0.slideable'));
+        $this->assertTrue($sortOnly->json('rubros.0.subrubros.0.is_general'));
+
+        // Verify public storefront API reflects every updated display flag
+        $this->app['auth']->forgetGuards();
+        $publicMenu = $this->getJson("/api/{$commerce->name}")->assertOk();
+        $this->assertEquals(1, $publicMenu->json('rubros.0.pivot.highlighted'));
+        $this->assertEquals(0, $publicMenu->json('rubros.1.pivot.highlighted'));
+        $this->assertTrue($publicMenu->json('rubros.0.subrubros.0.is_general'));
+        $this->assertEquals(1, $publicMenu->json('rubros.0.subrubros.0.commerces.0.pivot.slideable'));
+        $this->assertEquals(0, $publicMenu->json('rubros.0.subrubros.1.commerces.0.pivot.slideable'));
+        $this->assertTrue($publicMenu->json('rubros.1.subrubros.0.is_general'));
+        $this->assertEquals(1, $publicMenu->json('rubros.1.subrubros.0.commerces.0.pivot.slideable'));
+    }
+
+    public function test_display_flags_are_strictly_isolated_per_commerce_on_shared_categories(): void
+    {
+        $commerceA = Commerce::factory()->create(['name' => 'flags-a']);
+        $commerceB = Commerce::factory()->create(['name' => 'flags-b']);
+        $ownerA = User::factory()->create();
+        $commerceA->users()->attach($ownerA->id);
+
+        $bebidas = Rubro::factory()->create(['name' => 'Bebidas Shared Flags', 'link_name' => 'bebidas-shared-flags']);
+        $tragos = Subrubro::factory()->create(['rubro_id' => $bebidas->id, 'name' => 'Tragos Shared', 'sort' => 1, 'is_general' => false]);
+
+        foreach ([$commerceA, $commerceB] as $c) {
+            $c->rubros()->attach($bebidas->id, ['sort' => 1, 'highlighted' => 0]);
+            $c->subrubros()->attach([$tragos->id => ['slideable' => 0]]);
+            Product::factory()->create(['commerce_id' => $c->id, 'subrubro_id' => $tragos->id, 'code' => 301]);
+        }
+
+        // Commerce A turns ON highlighted, slideable, and is_general
+        $this->actingAs($ownerA, 'sanctum')
+            ->putJson("/api/auth/commerces/{$commerceA->id}/categories/order", [
+                'rubros' => [
+                    [
+                        'id' => $bebidas->id,
+                        'sort' => 0,
+                        'highlighted' => true,
+                        'subrubros' => [
+                            ['id' => $tragos->id, 'sort' => 0, 'slideable' => true, 'is_general' => true],
+                        ],
+                    ],
+                ],
+            ])
+            ->assertOk();
+
+        $this->app['auth']->forgetGuards();
+
+        // Commerce A sees all 3 flags ON
+        $menuA = $this->getJson('/api/flags-a')->assertOk();
+        $this->assertEquals(1, $menuA->json('rubros.0.pivot.highlighted'));
+        $this->assertEquals(1, $menuA->json('rubros.0.subrubros.0.commerces.0.pivot.slideable'));
+        $this->assertTrue($menuA->json('rubros.0.subrubros.0.is_general'));
+
+        // Commerce B keeps all 3 flags OFF untouched!
+        $menuB = $this->getJson('/api/flags-b')->assertOk();
+        $this->assertEquals(0, $menuB->json('rubros.0.pivot.highlighted'));
+        $this->assertEquals(0, $menuB->json('rubros.0.subrubros.0.commerces.0.pivot.slideable'));
+        $this->assertFalse($menuB->json('rubros.0.subrubros.0.is_general'));
+    }
 }
