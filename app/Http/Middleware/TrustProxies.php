@@ -8,11 +8,17 @@ use Illuminate\Http\Request;
 class TrustProxies extends Middleware
 {
     /**
-     * The trusted proxies for this application.
+     * Trust local / RFC1918 container proxy networks (Caddy / Nginx) so
+     * `$request->ip()` reflects the true client IP for rate limiting.
      *
      * @var array|string|null
      */
-    protected $proxies;
+    protected $proxies = [
+        '127.0.0.1',
+        '10.0.0.0/8',
+        '172.16.0.0/12',
+        '192.168.0.0/16',
+    ];
 
     /**
      * The headers that should be used to detect proxies.

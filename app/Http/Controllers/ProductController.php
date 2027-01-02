@@ -115,11 +115,13 @@ class ProductController extends Controller
      */
     public function upload(Request $request, Product $product, ProductRepository $repository, MediaStorage $media)
     {
-        // todo: create request to validate it (size, extension...)
-
         if (!$request->hasFile('image') || !$request->file('image')->isValid()) {
-            return response()->json(['error' => 'No se encontó una imagen o la imagen no es válida'], 500);
+            return response()->json(['error' => 'No se encontó una imagen o la imagen no es válida'], 422);
         }
+
+        $request->validate([
+            'image' => ['required', 'file', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:10240'],
+        ]);
 
         $url = $media->storeImage($request->file('image'));
 

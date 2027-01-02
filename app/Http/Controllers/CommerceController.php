@@ -89,14 +89,17 @@ class CommerceController extends Controller
      */
     public function upload(Request $request, Commerce $commerce, CommerceRepository $repository, MediaStorage $media)
     {
-        // todo: create request to validate it (size, extension...)
-
         if (
             (!$request->hasFile('avatar') || !$request->file('avatar')->isValid()) &&
             (!$request->hasFile('cover')  || !$request->file('cover')->isValid())
         ) {
             return response()->json(['error' => 'No se encuentra imagen en la request'], 422);
         }
+
+        $request->validate([
+            'avatar' => ['nullable', 'file', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:10240'],
+            'cover' => ['nullable', 'file', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:10240'],
+        ]);
 
         $input = [];
 

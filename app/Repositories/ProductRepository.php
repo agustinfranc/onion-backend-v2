@@ -151,19 +151,18 @@ class ProductRepository
 
         collect($input['product_prices'])->each(function ($validatedProductPrice) use ($product) {
             if (isset($validatedProductPrice['id'])) {
+                $productPrice = $product->product_prices()->find($validatedProductPrice['id']);
+
+                if (!$productPrice) {
+                    return;
+                }
 
                 if (isset($validatedProductPrice['deleted_at'])) {
-                    $productPrice = ProductPrice::find($validatedProductPrice['id']);
-
-                    if ($productPrice) $productPrice->delete();
+                    $productPrice->delete();
                 } else {
-                    $productPrice = ProductPrice::find($validatedProductPrice['id']);
+                    $productPrice->fill($validatedProductPrice);
 
-                    if ($productPrice) {
-                        $productPrice->fill($validatedProductPrice);
-
-                        $productPrice->saveOrFail();
-                    }
+                    $productPrice->saveOrFail();
                 }
             } else {
                 if (isset($validatedProductPrice['deleted_at'])) return;
@@ -192,19 +191,18 @@ class ProductRepository
 
         collect($input['product_hashtags'])->each(function ($validatedProductHashtag) use ($product) {
             if (isset($validatedProductHashtag['id'])) {
+                $productHashtag = $product->product_hashtags()->find($validatedProductHashtag['id']);
+
+                if (!$productHashtag) {
+                    return;
+                }
 
                 if (isset($validatedProductHashtag['deleted_at'])) {
-                    $productHashtag = ProductHashtag::find($validatedProductHashtag['id']);
-
-                    if ($productHashtag) $productHashtag->delete();
+                    $productHashtag->delete();
                 } else {
-                    $productHashtag = ProductHashtag::find($validatedProductHashtag['id']);
+                    $productHashtag->fill($validatedProductHashtag);
 
-                    if ($productHashtag) {
-                        $productHashtag->fill($validatedProductHashtag);
-
-                        $productHashtag->saveOrFail();
-                    }
+                    $productHashtag->saveOrFail();
                 }
             } else {
                 if (isset($validatedProductHashtag['deleted_at'])) return;

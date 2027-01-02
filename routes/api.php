@@ -22,9 +22,9 @@ use App\Http\Controllers\RubroController;
 */
 
 Route::middleware('guest')->group(function () {
-    Route::post('/token', [LoginController::class, 'authenticate'])->name('api-login');
+    Route::post('/token', [LoginController::class, 'authenticate'])->middleware('throttle:login')->name('api-login');
 
-    Route::post('/register', [RegisterController::class, 'register'])->name('api-register');
+    Route::post('/register', [RegisterController::class, 'register'])->middleware('throttle:register')->name('api-register');
 
     Route::get('/commerces', [CommerceController::class, 'index']);
     Route::get('/commerces/{commerce}', [CommerceController::class, 'show'])->whereNumber('commerce');
