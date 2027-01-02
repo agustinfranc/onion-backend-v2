@@ -112,4 +112,62 @@ class CreateCommerceTest extends TestCase
         $response->assertStatus(422)
             ->assertJsonStructure(['message', 'errors']);
     }
+
+    public function test_owner_can_update_and_reset_accent_color_even_with_blank_fullname()
+    {
+        $commerce = Commerce::factory()->create([
+            'name' => 'chamuyo-test',
+            'fullname' => '',
+        ]);
+        $user = User::factory()->create();
+        $commerce->users()->attach($user->id);
+
+        // Set custom forest green accent color without modifying blank fullname
+        $response = $this->actingAs($user, 'sanctum')
+            ->putJson('/api/auth/commerces/' . $commerce->id, [
+                'accent_color' => '#144D3C',
+            ]);
+
+        $response->assertOk()
+            ->assertJson([
+                'fullname' => '',
+                'accent_color' => '#144d3c',
+            ]);
+
+        // Public endpoints expose accent_color
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/chamuyo-test?simplified=true')
+            ->assertOk()
+            ->assertJson(['accent_color' => '#144d3c']);
+
+        // Reset back to default (null)
+        $reset = $this->actingAs($user, 'sanctum')
+            ->putJson('/api/auth/commerces/' . $commerce->id, [
+                'accent_color' => null,
+            ]);
+
+        $reset->assertOk()
+            ->assertJson(['accent_color' => null]);
+    }
+
+    public function test_update_commerce_rejects_invalid_accent_color()
+    {
+        $commerce = Commerce::factory()->create();
+        $user = User::factory()->create();
+        $commerce->users()->attach($user->id);
+
+        $this->actingAs($user, 'sanctum')
+            ->putJson('/api/auth/commerces/' . $commerce->id, [
+                'accent_color' => 'green',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['accent_color']);
+
+        $this->actingAs($user, 'sanctum')
+            ->putJson('/api/auth/commerces/' . $commerce->id, [
+                'accent_color' => '#123',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['accent_color']);
+    }
 }

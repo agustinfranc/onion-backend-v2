@@ -68,14 +68,27 @@ class CommerceController extends Controller
      */
     public function update(Request $request, Commerce $commerce, CommerceRepository $repository)
     {
-        $validatedData = $request->validate([
-            'fullname' => [
+        $hasAccentColor = $request->has('accent_color');
+        $rules = [
+            'accent_color' => ['sometimes', 'nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+        ];
+
+        if ($request->has('fullname') || !$hasAccentColor) {
+            $rules['fullname'] = [
                 'required',
                 'string',
                 'max:50',
                 Rule::unique('commerces', 'fullname')->ignore($commerce->id),
-            ],
-        ]);
+            ];
+        }
+
+        $validatedData = $request->validate($rules);
+
+        if (array_key_exists('accent_color', $validatedData)) {
+            $validatedData['accent_color'] = $validatedData['accent_color'] !== null
+                ? strtolower($validatedData['accent_color'])
+                : null;
+        }
 
         return $repository->update($validatedData, $commerce);
     }

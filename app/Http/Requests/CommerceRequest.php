@@ -31,6 +31,7 @@ class CommerceRequest extends FormRequest
             'currency_id' => 'required_without:currency.id|exists:currencies,id',
             'cover_dirname' => 'nullable|url',
             'avatar_dirname' => 'nullable|url',
+            'accent_color' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'has_action_buttons' => 'boolean',
             'has_footer' => 'boolean',
         ];
